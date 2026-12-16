@@ -1,0 +1,9 @@
+# 训练 TextCNN + 导出 ONNX 需要的依赖(体积较大, 与运行依赖分开安装)
+# Python 3.10 推荐:
+#   pip install torch==2.2.1 --index-url https://download.pytorch.org/whl/cpu
+#   pip install -r requirements-train.txt
+#   python train/train.py
+# onnx 是 torch.onnx.export 的必需依赖(导出时校验计算图)
+-r requirements.txt
+torch>=2.2
+onnx>=1.15

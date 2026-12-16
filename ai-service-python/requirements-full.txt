@@ -1,0 +1,5 @@
+# 可选增强依赖: FAISS 向量索引
+# 建议在 Python 3.10 环境安装(Windows 轮子最完整):
+#   pip install -r requirements.txt -r requirements-full.txt
+# 安装后重启 AI 服务, /health 中 vector.engine 变为 FAISS-IDMap
+faiss-cpu>=1.7.4

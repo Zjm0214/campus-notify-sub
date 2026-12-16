@@ -1,0 +1,57 @@
+# ===== Java / Maven =====
+backend-springboot/target/
+*.class
+*.jar
+!backend-springboot/.mvn/wrapper/maven-wrapper.jar
+
+# ===== 本地数据库(H2 文件库, 演示/开发用) =====
+backend-springboot/data/
+data/
+*.mv.db
+*.trace.db
+*.lock.db
+
+# ===== Node / 前端 =====
+frontend-vue/node_modules/
+frontend-vue/dist/
+frontend-vue/.vite/
+npm-debug.log*
+yarn-error.log*
+pnpm-debug.log*
+
+# ===== Python =====
+__pycache__/
+*.py[cod]
+*.egg-info/
+.venv/
+.venv-*/
+venv/
+.pytest_cache/
+.mypy_cache/
+.ipynb_checkpoints/
+
+# ===== 运行期产物 / 日志 =====
+*.log
+logs/
+ai-service-python/data/vector_index.json
+ai-service-python/data/vector_index.json.tmp
+
+# ===== 模型 =====
+# 交付模型必须随仓库提交, 不要忽略:
+#   ai-service-python/models/textcnn.onnx
+#   ai-service-python/models/vocab.json
+#   ai-service-python/models/metrics.json
+# 以下仅为训练中间产物/缓存, 不提交
+ai-service-python/models/*.pt
+ai-service-python/models/*.pth
+ai-service-python/models/*.ckpt
+ai-service-python/models/*.bin
+ai-service-python/models/.cache/
+
+# ===== IDE / OS =====
+.idea/
+.vscode/
+*.iml
+.DS_Store
+Thumbs.db
+desktop.ini

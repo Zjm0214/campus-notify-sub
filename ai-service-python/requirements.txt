@@ -1,0 +1,11 @@
+# 运行 AI 服务的最小依赖(Windows / Python 3.10~3.14 均可安装)
+# onnxruntime: 加载仓库交付的 models/textcnn.onnx 做推理; 缺失时自动降级为关键词规则分类
+# faiss 为可选加速(见 requirements-full.txt), 未安装时降级 numpy 余弦检索
+fastapi>=0.110
+uvicorn[standard]>=0.27
+numpy>=1.26
+pandas>=2.2
+scikit-learn>=1.4
+jieba>=0.42
+requests>=2.31
+onnxruntime>=1.17

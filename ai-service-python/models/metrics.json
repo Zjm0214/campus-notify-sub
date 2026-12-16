@@ -1,0 +1,248 @@
+{
+  "engine": "TextCNN-ONNX",
+  "accuracy": 0.6667,
+  "precision": 0.6694,
+  "recall": 0.6667,
+  "f1": 0.6456,
+  "labels": [
+    "教务通知",
+    "讲座活动",
+    "奖助学金",
+    "就业实习",
+    "校园安全",
+    "生活服务"
+  ],
+  "confusionMatrix": [
+    [
+      1,
+      0,
+      1,
+      0,
+      1,
+      0
+    ],
+    [
+      0,
+      3,
+      0,
+      0,
+      0,
+      0
+    ],
+    [
+      1,
+      0,
+      1,
+      1,
+      0,
+      0
+    ],
+    [
+      0,
+      1,
+      0,
+      2,
+      0,
+      0
+    ],
+    [
+      0,
+      0,
+      0,
+      0,
+      3,
+      0
+    ],
+    [
+      0,
+      0,
+      0,
+      0,
+      1,
+      2
+    ]
+  ],
+  "perClass": {
+    "教务通知": {
+      "precision": 1.0,
+      "recall": 0.3333
+    },
+    "讲座活动": {
+      "precision": 0.0,
+      "recall": 0.0
+    },
+    "奖助学金": {
+      "precision": 1.0,
+      "recall": 0.3333
+    },
+    "就业实习": {
+      "precision": 0.0,
+      "recall": 0.0
+    },
+    "校园安全": {
+      "precision": 0.0,
+      "recall": 0.0
+    },
+    "生活服务": {
+      "precision": 0.0,
+      "recall": 0.0
+    }
+  },
+  "prCurve": [
+    {
+      "precision": 1.0,
+      "recall": 0.0
+    },
+    {
+      "precision": 0.9713,
+      "recall": 0.0345
+    },
+    {
+      "precision": 0.9425,
+      "recall": 0.069
+    },
+    {
+      "precision": 0.9138,
+      "recall": 0.1034
+    },
+    {
+      "precision": 0.8851,
+      "recall": 0.1379
+    },
+    {
+      "precision": 0.8563,
+      "recall": 0.1724
+    },
+    {
+      "precision": 0.8276,
+      "recall": 0.2069
+    },
+    {
+      "precision": 0.7989,
+      "recall": 0.2414
+    },
+    {
+      "precision": 0.7701,
+      "recall": 0.2759
+    },
+    {
+      "precision": 0.7414,
+      "recall": 0.3103
+    },
+    {
+      "precision": 0.9863,
+      "recall": 0.3448
+    },
+    {
+      "precision": 0.9453,
+      "recall": 0.3793
+    },
+    {
+      "precision": 0.9042,
+      "recall": 0.4138
+    },
+    {
+      "precision": 0.8632,
+      "recall": 0.4483
+    },
+    {
+      "precision": 0.8221,
+      "recall": 0.4828
+    },
+    {
+      "precision": 0.7811,
+      "recall": 0.5172
+    },
+    {
+      "precision": 0.74,
+      "recall": 0.5517
+    },
+    {
+      "precision": 0.699,
+      "recall": 0.5862
+    },
+    {
+      "precision": 0.6579,
+      "recall": 0.6207
+    },
+    {
+      "precision": 0.6169,
+      "recall": 0.6552
+    },
+    {
+      "precision": 0.6713,
+      "recall": 0.6897
+    },
+    {
+      "precision": 0.6198,
+      "recall": 0.7241
+    },
+    {
+      "precision": 0.5683,
+      "recall": 0.7586
+    },
+    {
+      "precision": 0.5169,
+      "recall": 0.7931
+    },
+    {
+      "precision": 0.4654,
+      "recall": 0.8276
+    },
+    {
+      "precision": 0.414,
+      "recall": 0.8621
+    },
+    {
+      "precision": 0.3625,
+      "recall": 0.8966
+    },
+    {
+      "precision": 0.3111,
+      "recall": 0.931
+    },
+    {
+      "precision": 0.2596,
+      "recall": 0.9655
+    },
+    {
+      "precision": 0.4229,
+      "recall": 1.0
+    }
+  ],
+  "sampleCount": 18,
+  "datasetSize": 90,
+  "split": {
+    "strategy": "stratified-holdout",
+    "seed": 42,
+    "trainSize": 72,
+    "evalSize": 18,
+    "evalRatio": 0.2,
+    "trainEvalOverlap": 0
+  },
+  "evalProtocol": "holdout-only (训练样本不参与评估)",
+  "metricsSource": "trained-holdout",
+  "inference": "onnxruntime",
+  "trainedAt": "2026-12-16",
+  "model": {
+    "family": "char-level TextCNN",
+    "ensembleSize": 5,
+    "maxLen": 96,
+    "trainSamples": 72,
+    "augmentedSamples": 648
+  },
+  "note": "留出集 18 条样本量很小, 单次精度波动大, 稳健口径请优先参考 crossValidation; 重要度为规则打分(heuristic-rule), 未训练 MLP。",
+  "crossValidation": {
+    "folds": 5,
+    "accuracyMean": 0.6222,
+    "accuracyStd": 0.1077,
+    "scores": [
+      0.4444,
+      0.6667,
+      0.6111,
+      0.6111,
+      0.7778
+    ],
+    "protocol": "StratifiedKFold(shuffle, seed=42), 每折独立重训集成模型, 验证折不参与拟合"
+  }
+}

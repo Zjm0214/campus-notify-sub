@@ -1,0 +1,103 @@
+server:
+  port: 8080
+
+spring:
+  application:
+    name: campus-notify-backend
+
+  # ============ MySQL 8 ============
+  # 生产环境必须通过环境变量覆盖账号口令: DB_USERNAME / DB_PASSWORD / DB_HOST / DB_PORT / DB_NAME
+  datasource:
+    url: jdbc:mysql://${DB_HOST:localhost}:${DB_PORT:3306}/${DB_NAME:campus_notify}?useUnicode=true&characterEncoding=utf8&serverTimezone=Asia/Shanghai&useSSL=false&allowPublicKeyRetrieval=true
+    username: ${DB_USERNAME:root}
+    password: ${DB_PASSWORD:root}
+    driver-class-name: com.mysql.cj.jdbc.Driver
+
+  jpa:
+    hibernate:
+      # 表结构唯一真源为 sql/init.sql, Hibernate 不再自动建表/改表(避免两套 schema 漂移);
+      # 因为 MySQL 布尔列 bit/tinyint 的方言差异会让 validate 误报, 这里用 none。
+      # dev/test 使用 H2 时由对应 profile 覆盖为 update / create-drop。
+      ddl-auto: none
+    open-in-view: false
+    show-sql: false
+    properties:
+      hibernate:
+        format_sql: false
+
+  # ============ Redis(可选, 不可用时自动降级为本地缓存) ============
+  data:
+    redis:
+      host: ${REDIS_HOST:localhost}
+      port: 6379
+      database: 0
+      timeout: 2s
+
+  # ============ Kafka ============
+  kafka:
+    bootstrap-servers: localhost:9092
+    producer:
+      key-serializer: org.apache.kafka.common.serialization.StringSerializer
+      value-serializer: org.apache.kafka.common.serialization.StringSerializer
+    consumer:
+      group-id: campus-notify-group
+      auto-offset-reset: latest
+      enable-auto-commit: true
+      key-deserializer: org.apache.kafka.common.serialization.StringDeserializer
+      value-deserializer: org.apache.kafka.common.serialization.StringDeserializer
+    listener:
+      # Kafka 未启动时保持 false, 系统自动降级为本地异步事件(见 app.kafka.enabled)
+      auto-startup: ${app.kafka.enabled:false}
+
+  # ============ 邮件(演示环境默认只打日志) ============
+  mail:
+    host: smtp.qq.com
+    port: 465
+    username: your-mail@qq.com
+    password: your-smtp-token
+    properties:
+      mail:
+        smtp:
+          auth: true
+          ssl:
+            enable: true
+
+app:
+  kafka:
+    enabled: false          # true 时走真实 Kafka; false 时本地异步降级, 无需安装 Kafka 即可跑通
+    topic: campus-notice-approved
+  ai:
+    base-url: http://localhost:8000
+    connect-timeout-ms: 3000
+    read-timeout-ms: 8000
+  stats:
+    # 大屏聚合的 AI 并行调用等待上限, 超时按离线降级
+    ai-timeout-ms: 3000
+  jwt:
+    # HS256 密钥至少 32 字节; 生产环境必须通过环境变量 JWT_SECRET 覆盖默认值
+    secret: ${JWT_SECRET:campus-notify-sub-2026-secret-key-change-me-please}
+    expire-hours: 12
+  cors:
+    # 逗号分隔白名单; 可用环境变量 APP_CORS_ALLOWED_ORIGINS 覆盖, 禁止使用 *
+    allowed-origins: "http://localhost:5173,http://127.0.0.1:5173,http://localhost:4173"
+  security:
+    login-max-failures: 5
+    login-lock-minutes: 10
+  search:
+    # MySQL 全文索引可用时使用 MATCH...AGAINST, 失败自动降级 LIKE
+    fulltext-enabled: true
+  push:
+    quiet-start: "22:00"
+    quiet-end: "08:00"
+    merge-window-minutes: 10
+    dispatch-interval-ms: 30000
+  mail:
+    enabled: false
+  demo:
+    # 演示数据默认关闭, 需要时用 DEMO_INIT_DATA=true 或 dev profile 显式开启
+    init-data: ${DEMO_INIT_DATA:false}
+
+logging:
+  level:
+    com.campus: info
+    org.hibernate.SQL: warn

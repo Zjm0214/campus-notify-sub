@@ -1,0 +1,32 @@
+# 开发/演示模式: 无需安装 MySQL, 使用本地 H2 文件数据库
+# 启动: mvn spring-boot:run -Dspring-boot.run.profiles=dev
+server:
+  port: 8080
+
+spring:
+  datasource:
+    url: jdbc:h2:file:./data/campus_notify;MODE=MySQL;DATABASE_TO_LOWER=TRUE;DB_CLOSE_ON_EXIT=FALSE
+    driver-class-name: org.h2.Driver
+    username: sa
+    password:
+  jpa:
+    hibernate:
+      # H2 演示库由 Hibernate 自动建表; MySQL 正式库以 sql/init.sql 为准(ddl-auto=none)
+      ddl-auto: update
+    open-in-view: false
+  kafka:
+    listener:
+      auto-startup: false
+
+app:
+  kafka:
+    enabled: false
+  ai:
+    base-url: http://localhost:8000
+  demo:
+    # dev profile 显式开启演示数据
+    init-data: true
+
+logging:
+  level:
+    com.campus: info

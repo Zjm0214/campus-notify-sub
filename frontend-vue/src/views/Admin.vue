@@ -32,6 +32,17 @@
         <div class="toolbar">
           <el-button @click="loadTasks">刷新</el-button>
           <el-button type="primary" @click="dispatch">立即派发到期任务</el-button>
+          <span class="muted">显示条数</span>
+          <el-input-number
+            v-model="taskLimit"
+            :min="1"
+            :max="1000"
+            :step="100"
+            size="small"
+            controls-position="right"
+            style="width: 130px"
+            @change="loadTasks"
+          />
         </div>
         <el-table :data="tasks" border size="small" max-height="560">
           <el-table-column prop="id" label="ID" width="70" />
@@ -99,6 +110,7 @@ const tasks = ref([])
 const logs = ref([])
 const users = ref([])
 const loading = ref(false)
+const taskLimit = ref(200)
 
 async function loadPending() {
   loading.value = true
@@ -111,7 +123,7 @@ async function loadPending() {
 async function loadTasks() {
   loading.value = true
   try {
-    tasks.value = await api.pushTasks()
+    tasks.value = await api.pushTasks(taskLimit.value)
   } finally {
     loading.value = false
   }

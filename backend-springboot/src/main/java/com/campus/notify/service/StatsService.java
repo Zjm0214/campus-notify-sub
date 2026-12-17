@@ -30,6 +30,8 @@ public class StatsService {
     private static final DateTimeFormatter DATETIME = DateTimeFormatter.ofPattern("yyyy-MM-dd HH:mm:ss");
     private static final String DASHBOARD_CACHE_KEY = "campus:stats:dashboard";
     private static final long DASHBOARD_CACHE_SECONDS = 90L;
+    /** AI 离线时的重要度口径说明, 避免前端显示"未提供" */
+    static final String IMPORTANCE_NATURE_FALLBACK = "AI 服务离线, 重要度为本地规则估值(未使用模型)";
 
     private final NoticeRepository noticeRepository;
     private final UserRepository userRepository;
@@ -179,16 +181,18 @@ public class StatsService {
     }
 
     /**
-     * 模型指标 + PCA/LDA 散点 + 消融实验:
-     * 4 个 AI 请求并行发出并统一设置短超时, AI 不可用时返回 online=false 的降级结构。
+     * 模型指标 + PCA/LDA 散点 + 消融实验 + 重要度口径:
+     * 5 个 AI 请求并行发出并统一设置短超时, AI 不可用时返回 online=false 的降级结构。
      */
     private Map<String, Object> modelSection() {
         CompletableFuture<Map<String, Object>> metricsFuture = async(aiClientService::metrics);
+        CompletableFuture<Map<String, Object>> statsFuture = async(aiClientService::stats);
         CompletableFuture<Map<String, Object>> pcaFuture = async(() -> aiClientService.scatter("pca"));
         CompletableFuture<Map<String, Object>> ldaFuture = async(() -> aiClientService.scatter("lda"));
         CompletableFuture<Map<String, Object>> ablationFuture = async(aiClientService::ablation);
 
         Map<String, Object> metrics = join(metricsFuture);
+        Map<String, Object> stats = join(statsFuture);
         Map<String, Object> pca = join(pcaFuture);
         Map<String, Object> lda = join(ldaFuture);
         Map<String, Object> ablation = join(ablationFuture);
@@ -196,10 +200,19 @@ public class StatsService {
         Map<String, Object> section = new LinkedHashMap<>();
         section.put("online", metrics != null);
         section.put("metrics", metrics != null ? metrics : emptyMetrics());
+        // models/metrics.json 不含该字段, 从 AI /stats 的 importanceNature 透传
+        section.put("importanceNature", importanceNature(stats));
         section.put("scatterPca", pca != null ? pca.get("points") : List.of());
         section.put("scatterLda", lda != null ? lda.get("points") : List.of());
         section.put("ablation", ablation != null ? ablation.get("items") : List.of());
         return section;
+    }
+
+    private static String importanceNature(Map<String, Object> stats) {
+        if (stats != null && stats.get("importanceNature") instanceof String nature && !nature.isBlank()) {
+            return nature;
+        }
+        return IMPORTANCE_NATURE_FALLBACK;
     }
 
     private <T> CompletableFuture<T> async(Supplier<T> supplier) {

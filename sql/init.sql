@@ -84,11 +84,15 @@ CREATE TABLE IF NOT EXISTS subscription (
     grades        VARCHAR(200) DEFAULT '' COMMENT '逗号分隔年级',
     majors        VARCHAR(300) DEFAULT '' COMMENT '逗号分隔专业',
     filter_expr   VARCHAR(500) DEFAULT '' COMMENT '自定义筛选表达式',
+    tag_weights   VARCHAR(500) DEFAULT '' COMMENT '逗号分隔标签权重 tag:weight, 0-5, 0 表示不接收该类推送',
     quiet_start   VARCHAR(10)  DEFAULT '22:00' COMMENT '免打扰开始',
     quiet_end     VARCHAR(10)  DEFAULT '08:00' COMMENT '免打扰结束',
     email_enabled TINYINT(1)   DEFAULT 1,
     updated_at    DATETIME     DEFAULT CURRENT_TIMESTAMP ON UPDATE CURRENT_TIMESTAMP
 ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COMMENT='订阅配置';
+
+-- 已有库补字段(新建库无需执行):
+-- ALTER TABLE subscription ADD COLUMN tag_weights VARCHAR(500) DEFAULT '' COMMENT '逗号分隔标签权重 tag:weight';
 
 -- 用户行为埋点
 CREATE TABLE IF NOT EXISTS user_behavior (

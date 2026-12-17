@@ -88,7 +88,9 @@ class CampusNotifyApplicationTests {
                 .andExpect(status().isOk())
                 .andExpect(jsonPath("$.data.overview").exists())
                 .andExpect(jsonPath("$.data.categoryDist").isArray())
-                .andExpect(jsonPath("$.data.model").exists());
+                .andExpect(jsonPath("$.data.model").exists())
+                // 重要度口径必须透传, AI 离线时返回降级说明而不是空值
+                .andExpect(jsonPath("$.data.model.importanceNature").isNotEmpty());
     }
 
     @Test

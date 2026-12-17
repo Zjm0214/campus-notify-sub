@@ -77,6 +77,11 @@ public class AiClientService {
         return get("/metrics");
     }
 
+    /** AI 服务统计信息: 含 importanceNature(重要度打分口径) */
+    public Map<String, Object> stats() {
+        return get("/stats");
+    }
+
     public Map<String, Object> scatter(String method) {
         return get("/scatter?method=" + method);
     }

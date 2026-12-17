@@ -54,6 +54,7 @@ export const api = {
   createNotice: (data) => http.post('/notices', data),
   updateNotice: (id, data) => http.put(`/notices/${id}`, data),
   submitNotice: (id) => http.post(`/notices/${id}/submit`),
+  withdrawNotice: (id) => http.post(`/notices/${id}/withdraw`),
   approve: (id, comment) => http.post(`/notices/${id}/approve`, { comment }),
   reject: (id, comment) => http.post(`/notices/${id}/reject`, { comment }),
   pending: () => http.get('/notices/pending'),
@@ -74,7 +75,7 @@ export const api = {
   // 推送
   notifications: () => http.get('/push/notifications'),
   readNotification: (id) => http.post(`/push/notifications/${id}/read`),
-  pushTasks: () => http.get('/push/tasks'),
+  pushTasks: (limit = 200) => http.get('/push/tasks', { params: { limit } }),
   dispatch: () => http.post('/push/dispatch'),
 
   // 统计大屏

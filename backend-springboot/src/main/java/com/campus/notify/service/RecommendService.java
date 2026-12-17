@@ -1,6 +1,7 @@
 package com.campus.notify.service;
 
 import com.campus.notify.common.Constants;
+import com.campus.notify.common.TagWeights;
 import com.campus.notify.dto.NoticeResponse;
 import com.campus.notify.entity.Notice;
 import com.campus.notify.entity.Subscription;
@@ -19,6 +20,7 @@ import java.util.*;
 /**
  * 混合推荐: 内容向量相似度(0.6) + 协同过滤(0.4), 结果附带可解释理由。
  * 行为权重: 点击1 / 阅读1+时长 / 收藏3 / 不感兴趣 -1(直接过滤)。
+ * 兴趣标签权重作用在内容相似度一侧: 高权重标签放大、低权重标签缩小, 未配置权重时与改动前一致。
  */
 @Service
 @RequiredArgsConstructor
@@ -32,6 +34,7 @@ public class RecommendService {
     private final SubscriptionRepository subscriptionRepository;
     private final UserBehaviorRepository behaviorRepository;
     private final EmbeddingService embeddingService;
+    private final SubscriptionService subscriptionService;
 
     private volatile Map<Long, Map<Long, Double>> matrixCache;
     private volatile long matrixCachedAt;
@@ -44,6 +47,7 @@ public class RecommendService {
         }
         User user = userRepository.findById(userId).orElseThrow();
         Subscription sub = subscriptionRepository.findByUserId(userId).orElse(null);
+        Map<String, Integer> tagWeights = TagWeights.parse(sub == null ? null : sub.getTagWeights());
         List<UserBehavior> mine = behaviorRepository.findByUserIdOrderByCreatedAtDesc(userId);
 
         Map<Long, Notice> noticeMap = new HashMap<>();
@@ -86,17 +90,24 @@ public class RecommendService {
             double cf = maxCf > 0 ? rawCf.getOrDefault(n.getId(), 0.0) / maxCf : 0;
             double popularity = Math.min((n.getViewCount() == null ? 0 : n.getViewCount()) / 100.0, 1.0);
             double tagAffinity = tagAffinity(n, sub);
+            // 兴趣标签权重作用在内容相似度一侧: 高于个人平均权重放大, 低于平均缩小
+            String matchedTag = SubscriptionService.matchedTag(n, sub);
+            double weightedContent = Math.min(1.0,
+                    content * subscriptionService.contentWeightFactor(sub, matchedTag));
 
             double score = weightSum > 0
-                    ? 0.6 * content + 0.4 * cf
-                    : 0.45 * tagAffinity + 0.35 * popularity + 0.2 * content;
+                    ? 0.6 * weightedContent + 0.4 * cf
+                    : 0.45 * tagAffinity + 0.35 * popularity + 0.2 * weightedContent;
 
             Map<String, Object> item = new LinkedHashMap<>();
             item.put("notice", NoticeResponse.from(n));
             item.put("score", round(score));
-            item.put("contentScore", round(content));
+            item.put("contentScore", round(weightedContent));
+            item.put("baseContentScore", round(content));
             item.put("cfScore", round(cf));
-            item.put("reasons", reasons(n, sub, content, cf, tagAffinity, popularity));
+            item.put("matchedTag", matchedTag);
+            item.put("tagWeight", matchedTag == null ? null : TagWeights.weightOf(tagWeights, matchedTag));
+            item.put("reasons", reasons(n, sub, content, cf, tagAffinity, popularity, matchedTag, tagWeights));
             result.add(item);
         }
 
@@ -198,13 +209,19 @@ public class RecommendService {
     }
 
     private List<String> reasons(Notice n, Subscription sub, double content, double cf,
-                                 double tagAffinity, double popularity) {
+                                 double tagAffinity, double popularity, String matchedTag,
+                                 Map<String, Integer> tagWeights) {
         List<String> reasons = new ArrayList<>();
-        List<String> subTags = sub == null ? List.of() : FilterExpressionMatcher.splitCsv(sub.getTags());
-        FilterExpressionMatcher.splitCsv(n.getTags()).stream()
-                .filter(subTags::contains)
-                .findFirst()
-                .ifPresent(tag -> reasons.add("匹配你订阅的标签「" + tag + "」"));
+        if (matchedTag != null) {
+            int weight = TagWeights.weightOf(tagWeights, matchedTag);
+            if (weight > TagWeights.DEFAULT) {
+                reasons.add("因为你把「" + matchedTag + "」类权重调高到 " + weight + "，这类信息优先推荐");
+            } else if (weight == 0) {
+                reasons.add("「" + matchedTag + "」类权重为 0，仅作一般展示");
+            } else {
+                reasons.add("匹配你订阅的标签「" + matchedTag + "」");
+            }
+        }
         if (content >= 0.5) {
             reasons.add("内容与你近期阅读兴趣高度相似");
         }

@@ -1,7 +1,9 @@
 <template>
   <div class="page">
     <h2 class="page-title">为你推荐</h2>
-    <div class="page-sub">混合推荐 = 内容向量相似度 60% + 协同过滤 40%，每条推荐都附带可解释理由</div>
+    <div class="page-sub">
+      混合推荐 = 内容向量相似度 60% + 协同过滤 40%（内容相似度按你设置的标签权重加权），每条推荐都附带可解释理由
+    </div>
 
     <div v-loading="loading">
       <div v-if="list.length" class="notice-grid">
@@ -13,6 +15,9 @@
           <h3>{{ item.notice.title }}</h3>
           <div class="notice-summary">{{ item.notice.summary || item.notice.content }}</div>
           <div class="tag-row">
+            <el-tag v-if="item.tagWeight > 1" size="small" type="success" effect="dark">
+              「{{ item.matchedTag }}」权重 {{ item.tagWeight }}
+            </el-tag>
             <el-tag v-for="r in item.reasons" :key="r" size="small" type="warning" effect="plain">{{ r }}</el-tag>
           </div>
           <div>

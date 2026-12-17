@@ -60,9 +60,12 @@ public class DataInitializer implements CommandLineRunner {
                     tag("校园安全", "#FF7F50"), tag("社团", "#00BFA5"), tag("选课", "#2D8CF0")));
         }
 
-        subscriptionRepository.save(sub(student.getId(), "讲座,考试安排,选课", "2023", "计算机科学与技术"));
-        subscriptionRepository.save(sub(student2.getId(), "实习就业,竞赛", "2022", "软件工程"));
-        subscriptionRepository.save(sub(student3.getId(), "讲座,校园安全,奖学金", "2024", "人工智能"));
+        subscriptionRepository.save(sub(student.getId(), "讲座,考试安排,选课", "2023", "计算机科学与技术",
+                "讲座:5,考试安排:2,选课:3"));
+        subscriptionRepository.save(sub(student2.getId(), "实习就业,竞赛", "2022", "软件工程",
+                "实习就业:4,竞赛:2"));
+        subscriptionRepository.save(sub(student3.getId(), "讲座,校园安全,奖学金", "2024", "人工智能",
+                "讲座:3,校园安全:5,奖学金:1"));
 
         LocalDateTime now = LocalDateTime.now();
         Notice n1 = saveNotice(publisher.getId(), "关于2026年春季学期选课工作的通知",
@@ -179,8 +182,9 @@ public class DataInitializer implements CommandLineRunner {
         return Tag.builder().name(name).color(color).build();
     }
 
-    private Subscription sub(Long userId, String tags, String grades, String majors) {
-        return Subscription.builder().userId(userId).tags(tags).grades(grades).majors(majors)
+    private Subscription sub(Long userId, String tags, String grades, String majors, String tagWeights) {
+        return Subscription.builder().userId(userId).tags(tags).tagWeights(tagWeights)
+                .grades(grades).majors(majors)
                 .filterExpr("").quietStart("22:00").quietEnd("08:00").emailEnabled(true).build();
     }
 

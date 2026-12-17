@@ -45,14 +45,12 @@
             <span v-if="n.deadline">截止 {{ n.deadline }}</span>
             <span>{{ n.createdAt }}</span>
           </div>
-          <div v-if="canEdit(n)" style="display: flex; gap: 8px" @click.stop>
-            <el-button size="small" @click="router.push(`/notices/${n.id}/edit`)">编辑</el-button>
-            <el-button
-              v-if="['DRAFT', 'REJECTED'].includes(n.status)"
-              size="small"
-              type="primary"
-              @click="submit(n)"
-            >提交审核</el-button>
+          <div v-if="canEdit(n) || canWithdraw(n)" style="display: flex; gap: 8px" @click.stop>
+            <template v-if="canEdit(n)">
+              <el-button size="small" @click="router.push(`/notices/${n.id}/edit`)">编辑</el-button>
+              <el-button size="small" type="primary" @click="submit(n)">提交审核</el-button>
+            </template>
+            <el-button v-if="canWithdraw(n)" size="small" type="warning" @click="withdraw(n)">撤回</el-button>
           </div>
         </div>
       </div>
@@ -94,6 +92,13 @@ function canEdit(n) {
   return (store.isAdmin || isOwner) && ['DRAFT', 'REJECTED'].includes(n.status)
 }
 
+// 撤回：审核中/已发布 → 草稿
+function canWithdraw(n) {
+  if (!store.isPublisher) return false
+  const isOwner = store.user?.id != null && Number(store.user.id) === Number(n.publisherId)
+  return (store.isAdmin || isOwner) && ['PENDING', 'APPROVED'].includes(n.status)
+}
+
 function tagsOf(csv) {
   return (csv || '').split(',').filter(Boolean)
 }
@@ -132,6 +137,12 @@ async function submit(n) {
   await ElMessageBox.confirm(`确认提交《${n.title}》进入审核流程？`, '提交审核')
   await api.submitNotice(n.id)
   ElMessage.success('已提交审核')
+  load()
+}
+async function withdraw(n) {
+  await ElMessageBox.confirm(`确认撤回《${n.title}》？撤回后将回到草稿状态。`, '撤回公告')
+  await api.withdrawNotice(n.id)
+  ElMessage.success('已撤回，公告回到草稿')
   load()
 }
 

@@ -69,6 +69,10 @@ public class PushService {
             if (!subscriptionService.match(notice, user, sub)) {
                 continue;
             }
+            // 加权订阅匹配: 标签权重为 0 表示不想接收该类信息, 不生成推送任务
+            if (!subscriptionService.pushAllowed(notice, sub)) {
+                continue;
+            }
             batch.add(buildTask(notice, user, Constants.Channel.IN_APP, now, Constants.BizType.NOTICE));
             if (sub != null && Boolean.TRUE.equals(sub.getEmailEnabled())
                     && user.getEmail() != null && !user.getEmail().isBlank()) {

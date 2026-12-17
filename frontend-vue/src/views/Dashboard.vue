@@ -10,8 +10,8 @@
         <el-tag :type="data.overview?.aiOnline ? 'success' : 'danger'" effect="dark" size="small">
           {{ data.overview?.aiOnline ? 'AI 服务在线' : 'AI 服务离线' }}
         </el-tag>
-        <el-tag type="info" effect="dark" size="small">
-          模型 {{ data.model?.metrics?.engine || '-' }}
+        <el-tag :type="engineTagType" effect="dark" size="small">
+          模型 {{ metricInfo.engine }}
         </el-tag>
         <el-button size="small" @click="load(true)">刷新</el-button>
         <el-button size="small" text style="color: #cbd5e1" @click="router.push('/notices')">返回系统</el-button>
@@ -22,6 +22,44 @@
       <div class="stat-card" v-for="s in stats" :key="s.label">
         <div class="stat-value">{{ s.value }}</div>
         <div class="stat-label">{{ s.label }}</div>
+      </div>
+    </div>
+
+    <!-- 指标口径: 指标来源 / 是否降级到规则引擎 / 评估样本与协议 -->
+    <div v-if="data.model?.online" class="eval-strip">
+      <div class="eval-item">
+        <span class="eval-label">推理引擎</span>
+        <span class="eval-value" :class="isRuleFallback ? 'warn' : 'ok'">
+          {{ metricInfo.engine }}{{ isRuleFallback ? '（规则回退）' : '' }}
+        </span>
+      </div>
+      <div class="eval-item">
+        <span class="eval-label">指标来源</span>
+        <span class="eval-value" :title="metricInfo.metricsSource">{{ metricsSourceText(metricInfo.metricsSource) }}</span>
+      </div>
+      <div class="eval-item">
+        <span class="eval-label">留出集样本</span>
+        <span class="eval-value">{{ metricInfo.sampleCount ?? '-' }} / {{ metricInfo.datasetSize ?? '-' }} 条</span>
+      </div>
+      <div class="eval-item">
+        <span class="eval-label">切分</span>
+        <span class="eval-value">{{ splitText }}</span>
+      </div>
+      <div class="eval-item">
+        <span class="eval-label">评估协议</span>
+        <span class="eval-value" :title="metricInfo.evalProtocol">{{ metricInfo.evalProtocol || '-' }}</span>
+      </div>
+      <div class="eval-item">
+        <span class="eval-label">交叉验证</span>
+        <span class="eval-value" :title="metricInfo.crossValidation?.protocol || ''">{{ cvText }}</span>
+      </div>
+      <div class="eval-item">
+        <span class="eval-label">模型结构</span>
+        <span class="eval-value">{{ modelText }}</span>
+      </div>
+      <div class="eval-item">
+        <span class="eval-label">重要度口径</span>
+        <span class="eval-value" :title="metricInfo.importanceNature">{{ metricInfo.importanceNature || '未提供' }}</span>
       </div>
     </div>
 
@@ -80,6 +118,9 @@
       </section>
     </div>
 
+    <div v-if="isRuleFallback" class="ai-tip">
+      分类引擎已降级为规则回退（{{ metricInfo.engine }}），下方指标由规则引擎在留出集上计算，与 TextCNN-ONNX 训练模型存在差异。
+    </div>
     <div v-if="data.model && !data.model.online" class="ai-tip">
       AI 服务未启动，模型图表暂为空。请先运行 ai-service-python（uvicorn app:app --port 8000）并刷新。
     </div>
@@ -130,6 +171,75 @@ const stats = computed(() => [
   { label: '模型 F1', value: data.model?.metrics?.f1 ?? '-' },
   { label: '模型准确率', value: data.model?.metrics?.accuracy ?? '-' }
 ])
+
+// 指标口径字段可能在 model.metrics 或 model 层, 统一取值避免后端结构调整导致空白
+const metricInfo = computed(() => {
+  const model = data.model || {}
+  const m = model.metrics || {}
+  return {
+    engine: m.engine || model.engine || '-',
+    metricsSource: m.metricsSource || model.metricsSource || '',
+    sampleCount: m.sampleCount ?? model.sampleCount,
+    datasetSize: m.datasetSize ?? model.datasetSize,
+    split: m.split || model.split || null,
+    evalProtocol: m.evalProtocol || model.evalProtocol || '',
+    crossValidation: m.crossValidation || model.crossValidation || null,
+    model: m.model || model.model || null,
+    importanceNature: m.importanceNature || model.importanceNature || data.importanceNature || ''
+  }
+})
+
+// engine 回落到 rule-fallback 时必须显式提示, 不能当作正常 TextCNN 指标展示
+const isRuleFallback = computed(() => /fallback|rule/i.test(metricInfo.value.engine))
+
+const engineTagType = computed(() => {
+  if (!data.model?.online) return 'danger'
+  return isRuleFallback.value ? 'warning' : 'success'
+})
+
+const METRICS_SOURCE_TEXT = {
+  'trained-holdout': '训练脚本落盘（留出集）',
+  'bootstrap-holdout': '服务启动时补算（留出集）',
+  'runtime-recomputed': '运行时重算（引擎不一致）'
+}
+
+function metricsSourceText(source) {
+  if (!source) return '未提供'
+  return METRICS_SOURCE_TEXT[source] || source
+}
+
+const splitText = computed(() => {
+  const s = metricInfo.value.split
+  if (!s) return '-'
+  const parts = []
+  if (s.strategy) parts.push(s.strategy)
+  if (s.seed != null) parts.push(`seed ${s.seed}`)
+  if (s.trainSize != null && s.evalSize != null) parts.push(`训练 ${s.trainSize} / 评估 ${s.evalSize}`)
+  return parts.join(' · ') || '-'
+})
+
+const cvText = computed(() => {
+  const cv = metricInfo.value.crossValidation
+  if (!cv) return '-'
+  const score = cv.accuracyMean != null
+    ? (cv.accuracyStd != null ? `${cv.accuracyMean} ± ${cv.accuracyStd}` : String(cv.accuracyMean))
+    : ''
+  const folds = cv.folds != null ? `${cv.folds} 折` : ''
+  if (score && folds) return `${score}（${folds}）`
+  return score || folds || '-'
+})
+
+const modelText = computed(() => {
+  const m = metricInfo.value.model
+  if (!m) return '-'
+  const parts = []
+  if (m.family) parts.push(m.family)
+  if (m.ensembleSize != null) parts.push(`集成 ×${m.ensembleSize}`)
+  if (m.maxLen != null) parts.push(`maxLen ${m.maxLen}`)
+  if (m.trainSamples != null) parts.push(`训练 ${m.trainSamples}`)
+  if (m.augmentedSamples != null) parts.push(`增强 ${m.augmentedSamples}`)
+  return parts.join(' · ') || '-'
+})
 
 const axisStyle = {
   axisLine: { lineStyle: { color: '#2b3a55' } },
@@ -463,6 +573,40 @@ onBeforeUnmount(() => {
   color: #8ea3c6;
   font-size: 12px;
   margin-top: 4px;
+}
+.eval-strip {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 8px 26px;
+  background: rgba(12, 22, 43, 0.75);
+  border: 1px solid rgba(77, 141, 255, 0.18);
+  border-radius: 10px;
+  padding: 10px 14px;
+  margin-bottom: 14px;
+}
+.eval-item {
+  display: flex;
+  align-items: baseline;
+  gap: 8px;
+  font-size: 12px;
+}
+.eval-label {
+  color: #7e93b8;
+}
+.eval-value {
+  color: #dbe7ff;
+  font-weight: 600;
+  max-width: 420px;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+.eval-value.ok {
+  color: #28d6c4;
+}
+.eval-value.warn {
+  color: #ffc857;
 }
 .grid {
   display: grid;

@@ -30,6 +30,9 @@ venv/
 .mypy_cache/
 .ipynb_checkpoints/
 
+# ===== 文档与报告(含姓名学号, 不入公开仓库) =====
+docs/
+
 # ===== 运行期产物 / 日志 =====
 *.log
 logs/

@@ -90,13 +90,15 @@ campus-notify-sub/
 | AI 解析 | 文本预处理、TextCNN 分类、规则重要度、截止时间与面向人群抽取、自动摘要 |
 | 语义检索 | TF-IDF + SVD 向量 + FAISS 检索，自然语言搜索公告 |
 | 重复检测 | 向量相似度识别重复通知（AI 接口 + 前端提示） |
-| 订阅 | 标签勾选、年级 / 专业、自定义筛选表达式 |
+| 订阅 | 标签勾选、**兴趣标签权重（0–5）**、年级 / 专业、自定义筛选表达式 |
 | 隐式画像 | 点击、阅读时长、收藏、负反馈埋点 |
-| 推荐 | 内容向量相似度 + 协同过滤加权，输出可解释理由 |
+| 推荐 | 内容向量相似度 + 协同过滤加权（内容相似度按标签权重放大），输出可解释理由与匹配标签 |
 | 推送 | Kafka 异步解耦；截止时间识别后生成 24h / 3h 提醒；免打扰顺延；紧急特权；多条合并；站内 + 邮件 |
 | 统计 | 公告趋势、分类分布、推送成功率、操作日志 |
 | 可视化 | ECharts 大屏：业务图表 + 混淆矩阵、PR 曲线、PCA/LDA 消融、降维聚类散点 |
 | 客户端 | PyQt5 审核端，AI 预览 + 审核 + 内嵌 Vue 大屏（请求头注入 token） |
+
+**兴趣标签权重（订阅个性化）**：订阅记录新增 `tag_weights` 字段，格式 `讲座:5,竞赛:2`，取值 0–5；未出现的标签按 1 计，0 表示该类不生成推送任务。推送侧在原有订阅匹配通过后再由 `pushAllowed` 判断是否生成任务；推荐侧按标签权重放大内容相似度。订阅设置页可逐标签调整权重，推荐卡片会展示权重标签与中文理由。
 
 ### 扩展功能（已预留/可加分）
 - 推荐理由可视化、标签热度榜
@@ -187,6 +189,7 @@ python main.py          # Windows 也可双击 start.bat 自动安装依赖并�
 |---|---|
 | 撤回 | 新增 `POST /api/notices/{id}/withdraw`：待审核 / 已发布公告退回草稿后即可再次编辑 |
 | 推送任务 | `GET /api/push/tasks?limit=200`，`limit` 默认 200、最大 1000 |
+| 标签权重 | `GET /api/subscriptions/me/tag-weights` 查询、`PUT /api/subscriptions/me/tag-weights` 更新（请求体 `{"weights":{"讲座":5}}`，只保留用户已勾选标签，数值截断到 0–5）；原有 `PUT /api/subscriptions/me` 也接受 `tagWeights`。均需 `Authorization: Bearer <token>` |
 | 异常码 | `BusinessException.code` 映射为 HTTP 状态码：账号密码错误 **400**、登录锁定 **429**、未登录 401、越权 403；前端不再把登录失败统一当 401 处理 |
 | 鉴权 | 仅接受 `Authorization: Bearer <token>` 请求头，**不再支持** URL query 中的 token |
 | 大屏聚合 | `GET /api/stats/dashboard` 服务端缓存 90 秒；4 个 AI 请求并行发出、单次等待上限 3 秒（`app.stats.ai-timeout-ms`）；AI 不可用时返回 `model.online=false` 与空图 |
@@ -203,6 +206,7 @@ python main.py          # Windows 也可双击 start.bat 自动安装依赖并�
 - 大屏轮询 5 分钟，且仅在页面可见时发起请求；切回页面时复用 2 分钟客户端缓存。
 - token 只在请求头中携带；兼容旧的 `?token=` 链接时一次性消费并立即从地址栏清除。
 - 公告分类统一在 `frontend-vue/src/config/notice.js`。
+- 订阅设置页「兴趣标签」下方新增「标签权重」滑杆区块（0–5），随订阅一起保存；推荐卡片对权重大于 1 的标签显示权重标签和中文推荐理由。
 - 演示账号快速填写按钮只在开发构建（`import.meta.env.DEV`）出现。
 - PyQt 客户端通过 `QWebEngineUrlRequestInterceptor` 注入 `Authorization` 请求头，仅对本系统两个 origin（前端 5173 / 后端 8080）生效；旧版 QtWebEngine 无拦截能力时退回一次性 `?token=` 注入。
 
@@ -215,8 +219,9 @@ python main.py          # Windows 也可双击 start.bat 自动安装依赖并�
 3. **重要度（规则打分，非 MLP）**：6 维可解释特征（长度、是否含截止语义、紧急词、感叹号、数字密度、受众词）加权，接口中 `importanceEngine=heuristic-rule`、`importanceNature` 说明「规则打分、无人工标注训练」。若外部用人工标注数据训练出 `models/importance.onnx` 放入模型目录，服务自动切换为 ONNX 回归（`MLP-ONNX`）。
 4. **向量检索**：TF-IDF 字符 n-gram + TruncatedSVD 64 维 + L2 归一化，FAISS `IndexIDMap(IndexFlatIP)` 检索；未安装 FAISS 时自动用 numpy 余弦。
 5. **降维与消融**：PCA / LDA 将向量降到二维仅供可视化；消融实验把降维器放进 Pipeline，每折只用训练折拟合（**去掉了原先全量 `fit_transform` 的降维泄漏**），因此数值比旧文档更低：原始向量 **0.43** / PCA **0.32** / LDA **0.30**（分层 3 折 KNN 准确率）。旧版更高的数字源于泄漏，不再使用。
-6. **混合推荐**：`score = 0.6 × 内容余弦相似度 + 0.4 × User-CF 归一化得分`；无行为时用订阅标签 + 热度冷启动；负反馈直接剔除。
-7. **推送时序**：审核通过事件 → 生成任务 → 定时派发；免打扰时段（支持跨午夜）顺延，紧急公告跳过限制；同一用户到期任务合并为一条站内通知。
+6. **混合推荐**：`score = 0.6 × 加权内容余弦相似度 + 0.4 × User-CF 归一化得分`；内容相似度按「该标签权重 ÷ 用户已选标签平均权重」放大，系数截断在 `[0.5, 1.5]`，权重 0 时归零；未设置权重时系数恒为 1，排序与改动前一致。无行为时用订阅标签 + 热度冷启动；负反馈直接剔除。推荐响应新增 `matchedTag`、`tagWeight`、`baseContentScore`（加权前的内容相似度）。
+7. **推送时序**：审核通过事件 → 原有订阅匹配 + `pushAllowed` 标签权重校验（命中标签权重全为 0 则跳过，未设权重或靠筛选表达式命中的行为不变）→ 生成任务 → 定时派发；免打扰时段（支持跨午夜）顺延，紧急公告跳过限制；同一用户到期任务合并为一条站内通知。
+8. **标签权重测试**：后端共 **38** 个用例通过，其中新增 `SubscriptionServiceTagWeightTest`（10 例）与 `RecommendServiceTagWeightTest`（3 例），覆盖权重解析与截断、默认值、推送跳过、推荐放大系数及响应字段。
 
 ---
 
